@@ -410,6 +410,7 @@
     <span class="sg" data-m="token" onclick="setModelMetric('token')">Token</span>
   </span>
   <span class="seg winseg" id="winSegM">
+    <span class="sg" data-w="today" onclick="setWinRange('today')">今天</span>
     <span class="sg" data-w="7" onclick="setWinRange('7')">近7天</span>
     <span class="sg" data-w="30" onclick="setWinRange('30')">近30天</span>
     <span class="sg" data-w="all" onclick="setWinRange('all')">总账</span>
@@ -442,12 +443,13 @@
 
 <h2>会话消耗 <span class="hint">窗口 · 活跃会话 · SESSION</span>
   <span class="seg winseg" id="winSegS">
+    <span class="sg" data-w="today" onclick="setWinRange('today')">今天</span>
     <span class="sg" data-w="7" onclick="setWinRange('7')">近7天</span>
     <span class="sg" data-w="30" onclick="setWinRange('30')">近30天</span>
     <span class="sg" data-w="all" onclick="setWinRange('all')">总账</span>
   </span>
   <details class="moreinfo mi-inline"><summary>&#9432; 说明</summary>
-    <div class="mi-body">窗口：<b>近7天（默认）/ 近30天 / 总账</b>，列窗口内活跃会话（按 Token 降序 · 每页 5 个）；柱状条以窗口内最高会话 Token 为 100% 归一；<b>点任一会话可展开「按模型」明细</b>（含各自 Token 与计费归属）。「近7天 / 近30天」为自然日窗口（含今天）；同一会话跨天合并展示；环比 = 与上一个等长窗口对比。<br>
+    <div class="mi-body">窗口：<b>今天 / 近7天（默认）/ 近30天 / 总账</b>，列窗口内活跃会话（按 Token 降序 · 每页 5 个）；柱状条以窗口内最高会话 Token 为 100% 归一；<b>点任一会话可展开「按模型」明细</b>（含各自 Token 与计费归属）。「今天 / 近7天 / 近30天」为自然日窗口（含今天）；同一会话跨天合并展示；环比 = 与上一个等长窗口对比（今天 vs 昨天）。<br>
     <b>Token 三类归属</b>（本机口径 · 按请求级判定）：<b>积分</b> = 服务端返回了积分（credit &gt; 0）；<b>免费/未计费</b> = 平台免费模型（Hy3 / Hy4-preview）或服务端未返回积分的请求；<b>外部API</b> = 自定义模型（BYOK，如智谱 GLM 资源包系列 / MiMo），经自建 Key 直连外部服务商、不进 WB 账单。三类之和 = 会话 Token 总量。<br>
     口径：Token 为本机 jsonl 视角（服务端不含 token 字段）；会话按 sessionId 合并；标「子代理」的是 Explore / Plan 等子任务的独立会话（标题用首条消息回填）。单日消耗看「每日消耗热力」点日期 → 「消耗详单」。</div>
   </details>
@@ -1030,10 +1032,10 @@ function renderDetail(dk){
   syncDayNav();
 }
 
-/* ---------- 统计窗口（近7天 / 近30天 / 总账 · 模型消耗 + 会话消耗 共用） ---------- */
+/* ---------- 统计窗口（今天 / 近7天 / 近30天 / 总账 · 模型消耗 + 会话消耗 共用） ---------- */
 const GEN_DAY = DATA.generated_at.slice(0,10);
 let winRange = '7';
-try{ const w0 = localStorage.getItem('wb_winrange'); if(w0==='7'||w0==='30'||w0==='all') winRange = w0; }catch(e){}
+try{ const w0 = localStorage.getItem('wb_winrange'); if(w0==='7'||w0==='30'||w0==='all'||w0==='today') winRange = w0; }catch(e){}
 function setWinRange(w){
   winRange = w;
   try{ localStorage.setItem('wb_winrange', w); }catch(e){}
@@ -1041,7 +1043,7 @@ function setWinRange(w){
   sessPage = 0;
   renderModels(); renderSessions();
 }
-function winLen(){ return winRange==='7' ? 7 : (winRange==='30' ? 30 : 0); }
+function winLen(){ return winRange==='7' ? 7 : (winRange==='30' ? 30 : (winRange==='today' ? 1 : 0)); }
 /* 从「今天」往前取自然日窗口：offset=0 → 含今天；offset=n → 再往前一个等长窗口（环比用） */
 function _dayKeysBack(offset, n){
   const end = new Date(GEN_DAY.replace(/-/g,'/'));
@@ -1054,6 +1056,7 @@ function prevWinDays(){ const n = winLen(); return n ? _dayKeysBack(n, n) : null
 function winLabel(){
   if(winRange==='all') return '总账';
   const w = winDays();
+  if(winRange==='today') return `今天（${w[0].slice(5).replace('-','/')}）`;
   return `近${winLen()}天（${w[0].slice(5).replace('-','/')} ~ ${w[w.length-1].slice(5).replace('-','/')}）`;
 }
 function sumOver(set, keys, f){
@@ -1184,7 +1187,7 @@ function renderSource(){
     </details>`;
 }
 
-/* ---------- 会话消耗（窗口内活跃会话 · 近7天 / 近30天 / 总账） ---------- */
+/* ---------- 会话消耗（窗口内活跃会话 · 今天 / 近7天 / 近30天 / 总账） ---------- */
 let _sidx = null;
 function sessIndex(){
   if(!_sidx){
